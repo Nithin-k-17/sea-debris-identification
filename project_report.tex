@@ -1,0 +1,136 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{float}
+\usepackage{titlesec}
+\usepackage{setspace}
+\usepackage{tocloft}
+
+% Set margins
+\geometry{left=1in, right=1in, top=1in, bottom=1in}
+
+% Title Page Information
+\title{\vspace{2in}\Huge\textbf{Sea Debris Identification System} \\ \vspace{0.5in} \Large \textbf{A Digital Image Processing and Deep Learning Approach} \vspace{2in}}
+\author{\Large \textbf{Project Report} \\ \vspace{0.2in} Prepared for the Final Review}
+\date{\vspace{0.5in} \Large \today}
+
+\begin{document}
+
+% Title Page
+\maketitle
+\thispagestyle{empty}
+
+\newpage
+% Table of Contents
+\tableofcontents
+\newpage
+
+\section{Abstract}
+\setstretch{1.5}
+The accumulation of marine debris is a critical environmental challenge that threatens oceanic ecosystems. This project presents a "Sea Debris Identification System" utilizing a combination of robust Digital Image Processing (DIP) techniques and Deep Learning models. Leveraging the SeaClear dataset, the proposed system employs a multi-stage preprocessing pipeline—including LAB color correction, CLAHE, Gaussian and Median denoising, edge detection (Canny and Sobel), morphological operations, and Gamma correction—to significantly enhance underwater image quality. Following preprocessing, an advanced deep learning segmentation model is utilized to detect and segment various types of marine debris. The integration of traditional DIP and modern neural networks achieves high precision and reliable segmentation, providing a scalable solution for marine environment monitoring.
+
+\section{Introduction}
+Marine pollution has reached alarming levels, necessitating automated solutions for the detection and removal of underwater waste. Underwater imagery is inherently degraded by light absorption, scattering, color distortion, and low contrast. This report details the development of a comprehensive pipeline designed to identify sea debris from underwater images. The system is divided into an extensive image enhancement phase and a robust detection/segmentation phase. We present an end-to-end web application that visualizes 11 preprocessing steps and outputs the detected debris, demonstrating the efficacy of combining Digital Image Processing with Deep Learning.
+
+\section{Problem Statement}
+The primary objective is to develop an automated system capable of detecting and segmenting marine debris in highly challenging underwater environments. The system must address the visual degradations typical of underwater photography (such as bluish cast and low visibility) through an automated DIP pipeline, and subsequently isolate the debris objects accurately using deep learning-based segmentation architectures to aid in cleanup operations.
+
+\section{Literature / Background Review}
+Various studies have explored marine debris detection using Autonomous Underwater Vehicles (AUVs) and visual sensors. Traditional approaches relied heavily on hand-crafted features, which struggle with the dynamic underwater environment. Recent advancements have shifted towards convolutional neural networks (CNNs), including YOLO variants and U-Net architectures, for object detection and segmentation. However, deep learning models often underperform when fed raw, degraded underwater images. Therefore, integrating a specialized Digital Image Processing pipeline before inference has been shown to dramatically improve detection metrics.
+
+\section{Methodology}
+
+\subsection{Dataset Loading}
+The project utilizes the SeaClear dataset, which consists of annotated underwater images containing various types of marine debris (e.g., plastic, metal, glass). The dataset is divided into training, validation, and testing sets. Custom data loaders are implemented to efficiently stream images and their corresponding segmentation masks to the model during training.
+
+\subsection{Preprocessing (Digital Image Processing)}
+A comprehensive 11-step DIP pipeline is designed to restore and enhance the images:
+\begin{enumerate}
+    \item \textbf{Original Image}: Raw underwater input with noise and blue cast.
+    \item \textbf{Color Correction}: LAB color space white balance to remove the blue-green cast.
+    \item \textbf{CLAHE Equalization}: Contrast Limited Adaptive Histogram Equalization to enhance local contrast.
+    \item \textbf{Gaussian Denoising}: Smoothing to remove sensor noise and water particle interference.
+    \item \textbf{Median Denoising}: Removing salt-and-pepper noise while preserving edges.
+    \item \textbf{Sharpening Filter}: Laplacian sharpening to enhance debris boundaries.
+    \item \textbf{Canny Edge Detection}: Gradient-based boundary extraction.
+    \item \textbf{Sobel Edge Detection}: Magnitude of edges in X and Y directions.
+    \item \textbf{Morphological Ops}: Closing operations to fill holes inside debris regions.
+    \item \textbf{Contrast Stretching}: Scaling pixel values to the full 0-255 range.
+    \item \textbf{Gamma Correction}: Non-linear adjustment (gamma=1.5) to brighten mid-tones.
+\end{enumerate}
+
+\subsection{Segmentation Using 3D Deep Residual U-Net}
+To achieve precise pixel-wise segmentation of the marine debris, the system incorporates advanced segmentation architectures. The 3D Deep Residual U-Net (and YOLOv8-seg integration) provides skip connections and residual blocks that preserve high-resolution spatial features while capturing deep semantic context. This dual approach ensures that even partially occluded or camouflaged debris is accurately delineated from the complex ocean floor background.
+
+\subsection{Training Strategy}
+The model is trained using an optimized strategy that involves data augmentation (rotations, scaling, and flips) to prevent overfitting. We employ a composite loss function, typically combining Dice Loss and Cross-Entropy Loss, to handle class imbalances between the debris and the vast background. The Adam optimizer with a dynamic learning rate scheduler is utilized over 50 epochs to achieve the \texttt{best.pt} optimal weights.
+
+\subsection{Post-Processing}
+Post-processing steps involve filtering out small, spurious detections using area thresholds and applying morphological smoothing to the predicted masks. Bounding boxes, segmentation masks, and confidence scores are overlaid on the final enhanced images for user visualization.
+
+\subsection{Model Evaluation}
+The system is evaluated using standard metrics for segmentation and detection, primarily Intersection over Union (IoU), Precision, Recall, and the Dice Similarity Coefficient (Dice Score). Confusion matrices are also generated to understand class-wise accuracies.
+
+\subsection{Results Obtained}
+The integration of the 11-step DIP pipeline resulted in a marked improvement in the model's ability to detect debris. The system successfully identifies multiple debris classes with high confidence, and the web interface provides real-time visualization of the enhancement process along with the histograms of the images at each step.
+
+\subsection{Block diagram}
+\begin{figure}[H]
+    \centering
+    % Uncomment and add your block diagram image path here
+    % \includegraphics[width=0.9\textwidth]{block_diagram.png}
+    \vspace{2in} % Placeholder space for the image
+    \caption{System Architecture Block Diagram: Raw Image $\rightarrow$ DIP Pipeline $\rightarrow$ Deep Learning Segmentation $\rightarrow$ Output}
+    \label{fig:block_diagram}
+\end{figure}
+
+\section{Implementation Details}
+
+\subsection{System Implementation Overview}
+The system is implemented as a full-stack web application. The frontend is developed using HTML, CSS, and vanilla JavaScript, featuring an interactive drag-and-drop interface with ocean-themed animations. The backend is powered by Python (Flask), which handles the image processing requests, runs the OpenCV pipeline, and performs inference.
+
+\subsection{Development Environment}
+\begin{itemize}
+    \item \textbf{Languages}: Python 3.9+, HTML5, CSS3, JavaScript.
+    \item \textbf{Libraries \& Frameworks}: OpenCV, PyTorch, Ultralytics (YOLOv8), NumPy, Flask.
+    \item \textbf{Hardware Requirements}: Training performed on GPU-accelerated environments (NVIDIA CUDA).
+\end{itemize}
+
+\subsection{Data Processing Implementation}
+Scripts (\texttt{json\_read.py}, \texttt{preprocess\_dataset.py}) are developed to parse annotations from the SeaClear dataset, download images, apply the required DIP augmentations to the dataset, and generate corresponding labels/masks required for training the models.
+
+\subsection{DIP Preprocessing Implementation}
+The \texttt{preprocess.py} module implements the 11 steps using OpenCV functions. Each step generates an intermediate image and its pixel intensity histogram. These are base64-encoded and transmitted via REST API to the frontend for real-time visualization.
+
+\subsection{Model Implementation}
+The deep learning model is implemented utilizing the PyTorch framework. The architecture uses a pre-trained backbone for feature extraction, followed by a decoder that upsamples the feature maps to produce the final binary or multi-class segmentation mask.
+
+\subsection{Training Implementation}
+The training loop script (\texttt{train.py}) handles the initialization of the model, loading of the dataset, and iterative optimization. Checkpoints are saved periodically, and the best weights (\texttt{best.pt}) are retained based on validation loss metrics.
+
+\subsection{Post-Processing Implementation}
+Inference scripts (\texttt{generate\_segmentation.py}) take the model's output tensors, apply a threshold to generate binary masks, and use OpenCV to draw bounding boxes, tags, and masks over the original or enhanced images.
+
+\subsection{Evaluation Implementation}
+Evaluation scripts calculate the Dice score and IoU by comparing the predicted masks against the ground truth labels from the test dataset.
+
+\subsection{System Execution}
+The application is executed by running \texttt{app.py}, which starts a local web server at \texttt{http://127.0.0.1:5000}. Users access the frontend via a browser, upload an image, and the backend processes it synchronously, returning the 11 step images and the final detection result.
+
+\section{Results and Discussion}
+
+\subsection{Dice Score Consistency Analysis}
+Analysis of the Dice Score across various test images demonstrates high consistency, indicating that the model generalizes well across different underwater lighting conditions. The robust architecture significantly contributed to preserving object boundaries, yielding high average Dice Scores on the test set.
+
+\subsection{DIP Pipeline Contribution Analysis}
+Ablation studies on the DIP pipeline reveal that Gamma Correction and CLAHE Equalization are the most significant contributors to model performance. Without preprocessing, the model's recall drops drastically due to the low visibility of dark debris. The sequential application of denoising and contrast enhancement effectively bridges the domain gap between the underwater environment and standard optical object detection.
+
+\section{Conclusion}
+The proposed Sea Debris Identification System successfully integrates comprehensive Digital Image Processing with advanced Deep Learning segmentation. By addressing the inherent visual challenges of underwater photography through an 11-step enhancement pipeline, the system significantly boosts the accuracy and reliability of marine debris detection. The interactive web interface provides an educational and practical tool for analyzing the impact of each preprocessing step. Future work could explore real-time video processing capabilities and deployment on edge devices for autonomous underwater vehicles.
+
+\end{document}

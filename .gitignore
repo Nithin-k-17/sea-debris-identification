@@ -1,0 +1,14 @@
+# Ignore large files
+*.pt
+*.zip
+
+# Ignore datasets
+Seaclear Marine Debris Dataset/
+dataset_*/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Virtual environment
+venv/

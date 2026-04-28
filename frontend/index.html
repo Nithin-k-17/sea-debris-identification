@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sea Debris Identification System</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap');
+  
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0.3s;
+    animation-timing-function: cubic-bezier(0.25, 1, 0.3, 1);
+  }
+  
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { 
+    font-family: 'Outfit', sans-serif; 
+    background: radial-gradient(circle at 50% -10%, #0284c7 0%, #082f49 50%, #020617 100%); 
+    color: #e0f2fe; 
+    min-height: 100vh;
+    background-attachment: fixed;
+    overflow-x: hidden;
+  }
+
+  /* OCEAN ANIMATIONS */
+  #ocean-bg {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1;
+    pointer-events: none; overflow: hidden;
+  }
+  .sea-creature { position: absolute; font-size: 2rem; opacity: 0.15; filter: blur(1px); animation-timing-function: linear; animation-iteration-count: infinite; }
+  @keyframes swim-left { 0% { left: 110vw; transform: translateY(0) scaleX(1); } 100% { left: -10vw; transform: translateY(50px) scaleX(1); } }
+  @keyframes swim-right { 0% { left: -10vw; transform: translateY(0) scaleX(-1); } 100% { left: 110vw; transform: translateY(-50px) scaleX(-1); } }
+  @keyframes float-up { 0% { top: 110vh; transform: translateX(0); } 50% { transform: translateX(40px); } 100% { top: -10vh; transform: translateX(-40px); } }
+  @keyframes scuttle { 0% { left: -10vw; } 100% { left: 110vw; } }
+  @keyframes float-bubble { 0% { transform: translateY(0) scale(1); opacity: 0; } 50% { opacity: 0.3; } 100% { transform: translateY(-100vh) scale(1.5); opacity: 0; } }
+  .bubble { position: absolute; background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.8), rgba(255,255,255,0.1)); border-radius: 50%; box-shadow: inset 0 0 10px rgba(255,255,255,0.3); animation: float-bubble linear infinite; z-index: -1; }
+
+  /* HEADER */
+  .header {
+    background: rgba(2, 6, 23, 0.4);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    padding: 20px 36px;
+    display: flex; align-items: center; gap: 20px;
+    border-bottom: 1px solid rgba(14, 165, 233, 0.15);
+    position: sticky; top: 0; z-index: 50;
+    box-shadow: 0 4px 30px rgba(0,0,0,0.3);
+  }
+  .logo {
+    width: 52px; height: 52px; border-radius: 14px;
+    background: linear-gradient(135deg, #0ea5e9, #0284c7);
+    display: flex; align-items: center; justify-content: center; font-size: 26px;
+    box-shadow: 0 0 20px rgba(14, 165, 233, 0.4);
+  }
+  .header h1 { font-size: 24px; font-weight: 800; color: #fff; letter-spacing: -0.02em; text-shadow: 0 2px 10px rgba(0,0,0,0.5); }
+  .header p { font-size: 14px; color: #bae6fd; margin-top: 4px; font-weight: 400; opacity: 0.8; }
+  .header-badges { margin-left: auto; display: flex; gap: 10px; }
+  .badge {
+    background: rgba(14, 165, 233, 0.1); color: #38bdf8;
+    border: 1px solid rgba(14, 165, 233, 0.3); border-radius: 30px;
+    font-size: 12px; font-weight: 700; padding: 6px 14px; letter-spacing: 0.05em;
+  }
+
+  /* LAYOUT */
+  .main { display: grid; grid-template-columns: 340px 1fr; min-height: calc(100vh - 93px); position: relative; z-index: 1; }
+
+  /* SIDEBAR */
+  .sidebar {
+    background: rgba(2, 6, 23, 0.3);
+    backdrop-filter: blur(12px);
+    border-right: 1px solid rgba(14, 165, 233, 0.1);
+    padding: 28px 24px; display: flex; flex-direction: column; gap: 24px;
+  }
+  .sidebar-title { font-size: 12px; font-weight: 800; color: #7dd3fc; letter-spacing: 0.15em; text-transform: uppercase; }
+
+  .upload-zone {
+    border: 2px dashed rgba(56, 189, 248, 0.4); border-radius: 20px;
+    padding: 36px 20px; text-align: center; cursor: pointer;
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    background: rgba(14, 165, 233, 0.05);
+    position: relative; overflow: hidden;
+  }
+  .upload-zone::before {
+    content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+    background: radial-gradient(circle, rgba(56,189,248,0.15) 0%, transparent 60%);
+    opacity: 0; transition: opacity 0.4s ease; pointer-events: none;
+  }
+  .upload-zone:hover { border-color: #38bdf8; background: rgba(56, 189, 248, 0.1); transform: translateY(-2px); }
+  .upload-zone:hover::before { opacity: 1; }
+  .upload-zone.dragover { border-color: #38bdf8; background: rgba(56, 189, 248, 0.2); transform: scale(1.02); }
+  .upload-icon { font-size: 46px; margin-bottom: 16px; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.3)); }
+  .upload-zone strong { display: block; font-size: 16px; font-weight: 700; color: #bae6fd; margin-bottom: 6px; }
+  .upload-zone span { font-size: 13px; color: #7dd3fc; opacity: 0.7; }
+
+  #preview-img {
+    width: 100%; border-radius: 16px; display: none;
+    border: 1px solid rgba(14, 165, 233, 0.2); margin-top: -8px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  }
+
+  .file-info {
+    background: rgba(8, 47, 73, 0.4); border: 1px solid rgba(14, 165, 233, 0.2); box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+    border-radius: 12px; padding: 14px 18px; display: none;
+  }
+  .file-info p { font-size: 13px; color: #bae6fd; opacity: 0.8; }
+  .file-info strong { font-size: 14px; font-weight: 700; color: #38bdf8; display: block; margin-top: 4px; }
+
+  .btn-analyze {
+    width: 100%; padding: 16px; border: none; border-radius: 14px; cursor: pointer;
+    background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+    color: #fff; font-size: 16px; font-weight: 700; font-family: inherit;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 6px 20px rgba(14, 165, 233, 0.4);
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn-analyze:hover:not(:disabled) { 
+    background: linear-gradient(135deg, #38bdf8 0%, #0ea5e9 100%); 
+    transform: translateY(-2px); box-shadow: 0 10px 30px rgba(14, 165, 233, 0.6); 
+  }
+  .btn-analyze:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; transform: none; filter: grayscale(1); }
+
+  .progress-bar { display: none; margin-top: 8px; }
+  .progress-bar .bar-track { background: rgba(0,0,0,0.2); border-radius: 20px; height: 10px; overflow: hidden; box-shadow: inset 0 2px 4px rgba(0,0,0,0.5); }
+  .progress-bar .bar-fill {
+    height: 100%; width: 0%; border-radius: 20px;
+    background: linear-gradient(90deg, #38bdf8, #0ea5e9);
+    transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 0 15px rgba(56, 189, 248, 0.6);
+    position: relative; overflow: hidden;
+  }
+  .progress-bar .bar-fill::after {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+    animation: shimmer 1.5s infinite;
+  }
+  @keyframes shimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+  .progress-bar p { font-size: 13px; font-weight: 600; color: #bae6fd; margin-top: 10px; text-align: center; }
+
+  /* STEP LIST IN SIDEBAR */
+  .step-list { display: flex; flex-direction: column; gap: 8px; }
+  .step-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 14px; border-radius: 10px; font-size: 13px; font-weight: 600;
+    color: #7dd3fc; transition: all 0.3s ease; opacity: 0.7;
+    border: 1px solid transparent;
+  }
+  .step-item.done { opacity: 1; color: #38bdf8; background: rgba(56,189,248,0.05); border-color: rgba(56,189,248,0.1); }
+  .step-item.active { opacity: 1; color: #fff; background: rgba(56,189,248,0.15); border-color: rgba(56,189,248,0.3); transform: scale(1.02); }
+  .step-dot { width: 10px; height: 10px; border-radius: 50%; background: #0c4a6e; flex-shrink: 0; transition: all 0.3s; }
+  .step-item.done .step-dot { background: #0ea5e9; box-shadow: 0 0 10px rgba(14,165,233,0.5); }
+  .step-item.active .step-dot { background: #38bdf8; box-shadow: 0 0 15px rgba(56,189,248,0.8); animation: pulse-dot 1.5s infinite; }
+  @keyframes pulse-dot { 0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(56,189,248,0.5); } 70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(56,189,248,0); } 100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(56,189,248,0); } }
+
+  /* CONTENT AREA */
+  .content { padding: 40px 48px; overflow-y: auto; scroll-behavior: smooth; position: relative; }
+
+  .section-label {
+    font-size: 13px; font-weight: 800; color: #7dd3fc;
+    letter-spacing: 0.15em; text-transform: uppercase;
+    margin-bottom: 24px; display: flex; align-items: center; gap: 16px;
+  }
+  .section-label::after { content:''; flex:1; height:1px; background: linear-gradient(90deg, rgba(56,189,248,0.2), transparent); }
+
+  /* PREPROCESSING GRID */
+  .steps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; margin-bottom: 48px; }
+
+  .step-card {
+    background: rgba(8, 47, 73, 0.4); border: 1px solid rgba(14, 165, 233, 0.15);
+    border-radius: 20px; overflow: hidden; backdrop-filter: blur(12px);
+    transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); position: relative;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+  }
+  .step-card:hover { border-color: rgba(56,189,248,0.5); transform: translateY(-5px); box-shadow: 0 20px 40px rgba(0,0,0,0.5); }
+  .step-card.loaded { border-color: rgba(56,189,248,0.3); }
+
+  .step-card-img {
+    width: 100%; aspect-ratio: 4/3; object-fit: cover;
+    display: block; background: #020617; border-bottom: 1px solid rgba(14,165,233,0.2);
+  }
+  .step-placeholder {
+    width: 100%; aspect-ratio: 4/3;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(2, 6, 23, 0.5); color: #bae6fd; font-size: 13px; gap: 12px; font-weight: 600; opacity: 0.7;
+  }
+  .step-placeholder-icon { font-size: 32px; opacity: 0.3; transition: all 0.3s; }
+  .step-card:hover .step-placeholder-icon { opacity: 0.8; transform: scale(1.1) translateY(-5px); filter: drop-shadow(0 5px 10px rgba(56,189,248,0.5)); }
+
+  .step-card-body { padding: 20px; }
+  .step-number {
+    display: inline-block; font-size: 11px; font-weight: 800;
+    padding: 4px 10px; border-radius: 20px; margin-bottom: 10px;
+    background: rgba(56,189,248,0.15); color: #38bdf8; border: 1px solid rgba(56,189,248,0.3);
+    letter-spacing: 0.05em; text-transform: uppercase;
+  }
+  .step-card-name { font-size: 16px; font-weight: 800; color: #fff; margin-bottom: 8px; }
+  .step-card-desc { font-size: 13px; color: #bae6fd; opacity: 0.8; line-height: 1.6; }
+
+  /* HISTOGRAM BAR */
+  .histogram { display: flex; align-items: flex-end; gap: 2px; height: 36px; margin-top: 16px; padding-top: 10px; border-top: 1px solid rgba(14,165,233,0.1); }
+  .hist-bar { flex: 1; background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 100%); border-radius: 2px 2px 0 0; min-height: 2px; opacity: 0.6; transition: height 0.5s ease; box-shadow: 0 0 5px rgba(56,189,248,0.4); }
+  .step-card:hover .hist-bar { opacity: 1; filter: brightness(1.2); box-shadow: 0 0 8px rgba(56,189,248,0.8); }
+
+  /* DETECTION RESULT */
+  .result-section { margin-top: 16px; }
+  .result-card {
+    background: linear-gradient(145deg, rgba(8,47,73,0.5) 0%, rgba(2,6,23,0.8) 100%);
+    border: 1px solid rgba(56,189,248,0.3); border-radius: 24px; overflow: hidden;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(255,255,255,0.05);
+    backdrop-filter: blur(20px);
+  }
+  .result-header {
+    padding: 20px 28px; border-bottom: 1px solid rgba(14,165,233,0.15);
+    display: flex; align-items: center; justify-content: space-between; background: rgba(0,0,0,0.2);
+  }
+  .result-header h3 { font-size: 18px; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 10px; }
+  .result-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+  .result-tag {
+    font-size: 12px; padding: 6px 14px; border-radius: 20px; font-weight: 700; letter-spacing: 0.05em;
+    background: rgba(239,68,68,0.15); color: #fca5a5; border: 1px solid rgba(239,68,68,0.3);
+  }
+  .result-body { display: grid; grid-template-columns: 1fr 240px; gap: 0; }
+  .result-img-wrap { padding: 24px; position: relative; }
+  #result-canvas {
+    width: 100%; border-radius: 16px; display: flex; align-items: center; justify-content: center;
+    background: rgba(0,0,0,0.4); min-height: 300px; border: 2px dashed rgba(56,189,248,0.2);
+    color: #7dd3fc; font-size: 15px; font-weight: 600;
+  }
+  #detected-img { width: 100%; border-radius: 16px; display: none; box-shadow: 0 10px 40px rgba(0,0,0,0.5); border: 1px solid rgba(56,189,248,0.2); }
+
+  .result-stats { border-left: 1px solid rgba(14,165,233,0.15); padding: 28px 24px; display: flex; flex-direction: column; gap: 24px; background: rgba(0,0,0,0.2); }
+  .stat-label { font-size: 12px; color: #7dd3fc; margin-bottom: 6px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; opacity: 0.8; }
+  .stat-value { font-size: 28px; font-weight: 800; color: #38bdf8; line-height: 1.1; text-shadow: 0 2px 15px rgba(56,189,248,0.4); }
+
+  /* EMPTY STATE */
+  .empty-state {
+    text-align: center; padding: 100px 40px;
+    display: flex; flex-direction: column; align-items: center; gap: 20px;
+    background: rgba(8,47,73,0.3); border-radius: 30px; border: 1px dashed rgba(56,189,248,0.2);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.2); backdrop-filter: blur(8px);
+  }
+  .empty-icon { font-size: 80px; opacity: 0.4; animation: float 6s ease-in-out infinite; filter: drop-shadow(0 10px 20px rgba(0,0,0,0.5)); }
+  @keyframes float { 0% { transform: translateY(0px); } 50% { transform: translateY(-15px); } 100% { transform: translateY(0px); } }
+  .empty-state h2 { font-size: 24px; color: #fff; font-weight: 800; text-shadow: 0 2px 10px rgba(0,0,0,0.5); }
+  .empty-state p { font-size: 15px; color: #bae6fd; max-width: 400px; line-height: 1.6; opacity: 0.8; }
+
+</style>
+</head>
+<body>
+<div id="ocean-bg"></div>
+
+<div class="header">
+  <div class="logo">🌊</div>
+  <div>
+    <h1>Sea Debris Identification System</h1>
+    <p>Digital Image Processing Project — SeaClear Dataset · YOLOv8 Detection</p>
+  </div>
+  <div class="header-badges">
+    <span class="badge">DIP Project</span>
+    <span class="badge">SeaClear</span>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <p class="sidebar-title">Input Image</p>
+
+    <div class="upload-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+      <div class="upload-icon">📁</div>
+      <strong>Drop image here</strong>
+      <span>or click to browse · JPG, PNG</span>
+    </div>
+    <input type="file" id="file-input" accept="image/*" style="display:none" onchange="onFileSelected(this)">
+
+    <img id="preview-img" alt="Preview">
+
+    <div class="file-info" id="file-info">
+      <p>Selected file</p>
+      <strong id="file-name-display">—</strong>
+      <p id="file-size-display" style="margin-top:4px;font-size:11px"></p>
+    </div>
+
+    <button class="btn-analyze" id="analyze-btn" disabled onclick="analyzeImage()">
+      🔍 Analyze Image
+    </button>
+
+    <div class="progress-bar" id="progress-bar">
+      <div class="bar-track"><div class="bar-fill" id="bar-fill"></div></div>
+      <p id="progress-text">Processing...</p>
+    </div>
+
+    <div>
+      <p class="sidebar-title" style="margin-bottom:12px">Pipeline Steps</p>
+      <div class="step-list" id="step-list">
+        <div class="step-item" id="sl-1"><div class="step-dot"></div>Original image</div>
+        <div class="step-item" id="sl-2"><div class="step-dot"></div>Color correction</div>
+        <div class="step-item" id="sl-3"><div class="step-dot"></div>CLAHE equalization</div>
+        <div class="step-item" id="sl-4"><div class="step-dot"></div>Gaussian denoising</div>
+        <div class="step-item" id="sl-5"><div class="step-dot"></div>Median denoising</div>
+        <div class="step-item" id="sl-6"><div class="step-dot"></div>Sharpening filter</div>
+        <div class="step-item" id="sl-7"><div class="step-dot"></div>Canny edge detection</div>
+        <div class="step-item" id="sl-8"><div class="step-dot"></div>Sobel edge detection</div>
+        <div class="step-item" id="sl-9"><div class="step-dot"></div>Morphological ops</div>
+        <div class="step-item" id="sl-10"><div class="step-dot"></div>Contrast stretching</div>
+        <div class="step-item" id="sl-11"><div class="step-dot"></div>Gamma correction</div>
+        <div class="step-item" id="sl-12"><div class="step-dot"></div>Debris detection</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <div class="content" id="main-content">
+
+    <div class="empty-state" id="empty-state">
+      <div class="empty-icon">🌊</div>
+      <h2>Upload an underwater image</h2>
+      <p>Upload any image from the SeaClear dataset or your own underwater photo to see all preprocessing steps and debris detection.</p>
+    </div>
+
+    <div id="results-area" style="display:none">
+
+      <p class="section-label">Preprocessing pipeline — all DIP steps</p>
+
+      <div class="steps-grid" id="steps-grid">
+
+        <div class="step-card" id="card-1">
+          <div class="step-placeholder" id="ph-1"><div class="step-placeholder-icon">🖼️</div><span>Awaiting...</span></div>
+          <div class="step-card-body">
+            <span class="step-number">Step 1</span>
+            <div class="step-card-name">Original image</div>
+            <div class="step-card-desc">Raw underwater input as captured. Shows original color distortion, bluish cast, and noise typical of underwater environments.</div>
+            <div class="histogram" id="hist-1"></div>
+          </div>
+        </div>
+
+        <div class="step-card" id="card-2">
+          <div class="step-placeholder" id="ph-2"><div class="step-placeholder-icon">🎨</div><span>Awaiting...</span></div>
+          <div class="step-card-body">
+            <span class="step-number">Step 2</span>
+            <div class="step-card-name">Color correction</div>
+            <div class="step-card-desc">LAB color space white balance. Removes the blue-green underwater cast caused by light absorption at depth.</div>
+            <div class="histogram" id="hist-2"></div>
+          </div>
+        </div>
+
+        <div class="step-card" id="card-3">
+          <div class="step-placeholder" id="ph-3"><div class="step-placeholder-icon">📊</div><span>Awaiting...</span></div>
+          <div class="step-card-body">
+            <span class="step-number">Step 3</span>
+            <div class="step-card-name">CLAHE equalization</div>
+            <div class="step-card-desc">Contrast Limited Adaptive Histogram Equalization. Enhances local contrast in dark regions without over-amplifying noise.</div>
+            <div class="histogram" id="hist-3"></div>
+          </div>
+        </div>
+
+        <div class="step-card" id="card-4">
+          <div class="step-placeholder" id="ph-4"><div class="step-placeholder-icon">🌫️</div><span>Awaiting...</span></div>
+          <div class="step-card-body">
+            <span class="step-number">Step 4</span>
+            <div class="step-card-name">Gaussian denoising</div>
+            <div class="step-card-desc">Gaussian blur filter (5×5 kernel) smooths out random sensor noise and water particle interference.</div>
+            <div class="histogram" id="hist-4"></div>
+          </div>
+        </div>
+
+        <div class="step-card" id="card-5">
+          <div class="step-placeholder" id="ph-5"><div class="step-placeholder-icon">🧹</div><span>Awaiting...</span></div>
+          <div class="step-card-body">
+            <span class="step-number">Step 5</span>
+            <div class="step-card-name">Median denoising</div>
+            <div class="step-card-desc">Median filter removes salt-and-pepper noise while preserving edge sharpness better than Gaussian blur.</div>
+            <div class="histogram" id="hist-5"></div>
+          </div>
+        </div>
+
+        <div class="step-card" id="card-6">
+          <div class="step-placeholder" id="ph-6"><div class="step-placeholder-icon">✨</div><span>Awaiting...</span></div>
+          <div class="step-card-body">
+            <span class="step-number">Step 6</span>
+            <div class="step-card-name">Sharpening filter</div>
+            <div class="step-card-desc">Laplacian sharpening kernel enhances debris boundaries and fine details for better detection accuracy.</div>
+            <div class="histogram" id="hist-6"></div>
+          </div>
+        </div>
+
+        <div class="step-card" id="card-7">
+          <div class="step-placeholder" id="ph-7"><div class="step-placeholder-icon">🔲</div><span>Awaiting...</span></div>
+          <div class="step-card-body">
+            <span class="step-number">Step 7</span>
+            <div class="step-card-name">Canny edge detection</div>
+            <div class="step-card-desc">Multi-stage edge detector. Applies Gaussian smoothing then finds intensity gradients to extract object boundaries.</div>
+            <div class="histogram" id="hist-7"></div>
+          </div>
+        </div>
+
+        <div class="step-card" id="card-8">
+          <div class="step-placeholder" id="ph-8"><div class="step-placeholder-icon">📐</div><span>Awaiting...</span></div>
+          <div class="step-card-body">
+            <span class="step-number">Step 8</span>
+            <div class="step-card-name">Sobel edge detection</div>
+            <div class="step-card-desc">Sobel operator computes image gradient in X and Y directions. Shows magnitude of edges — thicker lines than Canny.</div>
+            <div class="histogram" id="hist-8"></div>
+          </div>
+        </div>
+
+        <div class="step-card" id="card-9">
+          <div class="step-placeholder" id="ph-9"><div class="step-placeholder-icon">🔵</div><span>Awaiting...</span></div>
+          <div class="step-card-body">
+            <span class="step-number">Step 9</span>
+            <div class="step-card-name">Morphological ops</div>
+            <div class="step-card-desc">Closing operation fills small holes inside debris regions, connecting broken edges to form solid object shapes.</div>
+            <div class="histogram" id="hist-9"></div>
+          </div>
+        </div>
+
+        <div class="step-card" id="card-10">
+          <div class="step-placeholder" id="ph-10"><div class="step-placeholder-icon">📈</div><span>Awaiting...</span></div>
+          <div class="step-card-body">
+            <span class="step-number">Step 10</span>
+            <div class="step-card-name">Contrast stretching</div>
+            <div class="step-card-desc">Scales pixel values to fill the 0-255 range, increasing the global contrast of the underwater image.</div>
+            <div class="histogram" id="hist-10"></div>
+          </div>
+        </div>
+
+        <div class="step-card" id="card-11">
+          <div class="step-placeholder" id="ph-11"><div class="step-placeholder-icon">☀️</div><span>Awaiting...</span></div>
+          <div class="step-card-body">
+            <span class="step-number">Step 11</span>
+            <div class="step-card-name">Gamma correction</div>
+            <div class="step-card-desc">Non-linear adjustment (gamma=1.5) to brighten mid-tones, making dark underwater debris much more visible.</div>
+            <div class="histogram" id="hist-11"></div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- IMAGE ENHANCEMENT BEFORE/AFTER -->
+      <p class="section-label">Image Enhancement (Before & After)</p>
+      <div class="enhancement-viewer" style="background:rgba(8, 47, 73, 0.4);border:1px solid rgba(14, 165, 233, 0.15);border-radius:20px;padding:24px;margin-bottom:32px;box-shadow:0 10px 30px rgba(0,0,0,0.3);backdrop-filter:blur(12px);">
+         <div style="display:flex; gap: 20px;">
+           <div style="flex:1">
+             <h4 style="font-size:13px;font-weight:800;color:#7dd3fc;margin-bottom:12px;text-transform:uppercase;letter-spacing:0.05em;">Original Image</h4>
+             <img id="before-img" src="" style="width:100%;border-radius:12px;background:#020617;aspect-ratio:4/3;object-fit:cover;display:none;border:1px solid rgba(14,165,233,0.2);">
+             <div class="step-placeholder" id="before-ph"><div class="step-placeholder-icon">🖼️</div><span>Awaiting...</span></div>
+           </div>
+           <div style="flex:1">
+             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+               <h4 style="font-size:13px;font-weight:800;color:#38bdf8;text-transform:uppercase;letter-spacing:0.05em;">Enhanced Image</h4>
+               <select id="enhancement-select" style="background:rgba(2, 6, 23, 0.6);border:1px solid rgba(14,165,233,0.3);color:#bae6fd;border-radius:6px;padding:6px 10px;font-size:12px;font-weight:600;outline:none;cursor:pointer;" onchange="updateEnhancedView()">
+                 <option value="10">Contrast Stretching</option>
+                 <option value="11">Gamma Correction</option>
+               </select>
+             </div>
+             <img id="after-img" src="" style="width:100%;border-radius:12px;background:#020617;aspect-ratio:4/3;object-fit:cover;display:none;border:1px solid rgba(14,165,233,0.2);">
+             <div class="step-placeholder" id="after-ph"><div class="step-placeholder-icon">✨</div><span>Awaiting...</span></div>
+           </div>
+         </div>
+      </div>
+
+      <!-- DETECTION RESULT -->
+      <p class="section-label">Final debris detection result</p>
+      <div class="result-card">
+        <div class="result-header">
+          <h3>🎯 Detected debris objects</h3>
+          <div class="result-tags" id="result-tags">
+            <span style="font-size:12px;color:#475569">Run analysis to see results</span>
+          </div>
+        </div>
+        <div class="result-body">
+          <div class="result-img-wrap">
+            <div id="result-canvas">Upload an image and click Analyze</div>
+            <img id="detected-img" alt="Detection result">
+          </div>
+          <div class="result-stats">
+            <div class="stat-item">
+              <div class="stat-label">Objects found</div>
+              <div class="stat-value" id="stat-objects">—</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-label">Model used</div>
+              <div class="stat-value" style="font-size:14px" id="stat-model">YOLOv8n-seg</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-label">Dataset</div>
+              <div class="stat-value" style="font-size:14px">SeaClear</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-label">Steps done</div>
+              <div class="stat-value" id="stat-steps">0 / 11</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+const API = 'http://127.0.0.1:5000';
+let selectedFile = null;
+
+const stepKeys = [
+  '1_original','2_color_corrected','3_clahe',
+  '4_gaussian_denoise','5_median_denoise','6_sharpened',
+  '7_canny_edges','8_sobel_edges','9_morphological',
+  '10_contrast_stretch','11_gamma_correction'
+];
+
+let globalData = null;
+
+function updateEnhancedView() {
+  if (!globalData || !globalData.steps) return;
+  const select = document.getElementById('enhancement-select');
+  const val = select.value;
+  const key = val === '10' ? '10_contrast_stretch' : '11_gamma_correction';
+  
+  if (globalData.steps[key]) {
+    document.getElementById('after-img').src = 'data:image/jpeg;base64,' + globalData.steps[key].image;
+  }
+}
+
+function onFileSelected(input) {
+  const file = input.files[0];
+  if (!file) return;
+  selectedFile = file;
+
+  const url = URL.createObjectURL(file);
+  const prev = document.getElementById('preview-img');
+  prev.src = url;
+  prev.style.display = 'block';
+
+  document.getElementById('file-info').style.display = 'block';
+  document.getElementById('file-name-display').textContent = file.name;
+  document.getElementById('file-size-display').textContent = (file.size / 1024).toFixed(1) + ' KB';
+  document.getElementById('analyze-btn').disabled = false;
+  document.getElementById('empty-state').style.display = 'none';
+  document.getElementById('results-area').style.display = 'block';
+}
+
+// Drag and drop
+const dz = document.getElementById('drop-zone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+dz.addEventListener('drop', e => {
+  e.preventDefault(); dz.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith('image/')) {
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    document.getElementById('file-input').files = dt.files;
+    onFileSelected(document.getElementById('file-input'));
+  }
+});
+
+function setStepStatus(index, status) {
+  const el = document.getElementById('sl-' + index);
+  if (!el) return;
+  el.className = 'step-item ' + status;
+}
+
+function buildHistogram(data, containerId) {
+  const container = document.getElementById(containerId);
+  if (!container || !data) return;
+  container.innerHTML = '';
+  const step = Math.floor(256 / 32);
+  const buckets = [];
+  for (let i = 0; i < 32; i++) {
+    let sum = 0;
+    for (let j = i * step; j < (i + 1) * step && j < data.length; j++) sum += data[j];
+    buckets.push(sum);
+  }
+  const max = Math.max(...buckets);
+  buckets.forEach(v => {
+    const bar = document.createElement('div');
+    bar.className = 'hist-bar';
+    bar.style.height = Math.max(2, (v / max) * 32) + 'px';
+    container.appendChild(bar);
+  });
+}
+
+function showStep(index, imageBase64, histData) {
+  let img = document.getElementById('img-' + index);
+  if (!img) {
+    const ph = document.getElementById('ph-' + index);
+    img = document.createElement('img');
+    img.id = 'img-' + index;
+    img.className = 'step-card-img';
+    if (ph) ph.replaceWith(img);
+  }
+  img.src = 'data:image/jpeg;base64,' + imageBase64;
+  
+  document.getElementById('card-' + index).classList.add('loaded');
+  buildHistogram(histData, 'hist-' + index);
+  setStepStatus(index, 'done');
+  document.getElementById('stat-steps').textContent = index + ' / 11';
+}
+
+async function analyzeImage() {
+  if (!selectedFile) return;
+
+  document.getElementById('analyze-btn').disabled = true;
+  document.getElementById('progress-bar').style.display = 'block';
+
+  // Reset all steps
+  for (let i = 1; i <= 11; i++) setStepStatus(i, '');
+  setStepStatus(12, '');
+
+  const steps = ['1','2','3','4','5','6','7','8','9','10','11'];
+  steps.forEach(i => setStepStatus(parseInt(i), 'active'));
+
+  const fill = document.getElementById('bar-fill');
+  const progressText = document.getElementById('progress-text');
+
+  const formData = new FormData();
+  formData.append('image', selectedFile);
+
+  fill.style.width = '20%';
+  progressText.textContent = 'Uploading image...';
+
+  try {
+    const response = await fetch(API + '/process', { method: 'POST', body: formData });
+    fill.style.width = '60%';
+    progressText.textContent = 'Processing DIP steps...';
+
+    const data = await response.json();
+    fill.style.width = '90%';
+    progressText.textContent = 'Rendering results...';
+
+    // Show each step with small delay for visual effect
+    const stepOrder = [
+      ['1_original',1], ['2_color_corrected',2], ['3_clahe',3],
+      ['4_gaussian_denoise',4], ['5_median_denoise',5], ['6_sharpened',6],
+      ['7_canny_edges',7], ['8_sobel_edges',8], ['9_morphological',9],
+      ['10_contrast_stretch',10], ['11_gamma_correction',11]
+    ];
+
+    for (let i = 0; i < stepOrder.length; i++) {
+      const [key, idx] = stepOrder[i];
+      await new Promise(r => setTimeout(r, 150));
+      setStepStatus(idx, 'active');
+      if (data.steps && data.steps[key]) {
+        showStep(idx, data.steps[key].image, data.steps[key].histogram);
+      }
+    }
+
+    // Update Before/After Viewer
+    globalData = data;
+    document.getElementById('before-ph').style.display = 'none';
+    document.getElementById('after-ph').style.display = 'none';
+    
+    const beforeImg = document.getElementById('before-img');
+    const afterImg = document.getElementById('after-img');
+    beforeImg.style.display = 'block';
+    afterImg.style.display = 'block';
+    
+    if (data.steps && data.steps['1_original']) {
+      beforeImg.src = 'data:image/jpeg;base64,' + data.steps['1_original'].image;
+    }
+    updateEnhancedView();
+
+    // Show detection result
+    setStepStatus(12, 'active');
+    await new Promise(r => setTimeout(r, 200));
+
+    if (data.detected) {
+      document.getElementById('result-canvas').style.display = 'none';
+      const detImg = document.getElementById('detected-img');
+      detImg.src = 'data:image/jpeg;base64,' + data.detected;
+      detImg.style.display = 'block';
+    }
+
+    // Labels
+    const tags = document.getElementById('result-tags');
+    if (data.labels && data.labels.length > 0) {
+      if (data.labels[0].includes("Model not trained yet") || data.labels[0].includes("Detection error")) {
+        tags.innerHTML = `<span class="result-tag" style="background:rgba(245,158,11,0.15);color:#f59e0b;border-color:rgba(245,158,11,0.3)">${data.labels[0]}</span>`;
+        document.getElementById('stat-objects').textContent = '—';
+      } else {
+        tags.innerHTML = data.labels.map(l =>
+          `<span class="result-tag">${l}</span>`
+        ).join('');
+        document.getElementById('stat-objects').textContent = data.labels.length;
+      }
+    } else {
+      tags.innerHTML = '<span class="result-tag" style="background:rgba(29,158,117,0.15);color:#1d9e75;border-color:rgba(29,158,117,0.3)">No debris detected</span>';
+      document.getElementById('stat-objects').textContent = '0';
+    }
+
+    setStepStatus(12, 'done');
+    fill.style.width = '100%';
+    progressText.textContent = 'Analysis complete!';
+
+    setTimeout(() => {
+      document.getElementById('progress-bar').style.display = 'none';
+      document.getElementById('analyze-btn').disabled = false;
+    }, 1500);
+
+  } catch (err) {
+    progressText.textContent = 'Error: ' + err.message;
+    document.getElementById('analyze-btn').disabled = false;
+    alert('Could not connect to server. Make sure app.py is running at http://127.0.0.1:5000');
+  }
+}
+
+// OCEAN ANIMATION LOGIC
+function createOcean() {
+  const ocean = document.getElementById('ocean-bg');
+  if(!ocean) return;
+  const fishes = ['🐟', '🐠', '🦈', '🐢'];
+  const jellies = ['🪼', '🦑', '🐙'];
+  const crabs = ['🦀', '🦞'];
+  
+  // Create bubbles
+  for(let i=0; i<30; i++) {
+    let b = document.createElement('div');
+    b.className = 'bubble';
+    b.style.left = Math.random() * 100 + 'vw';
+    b.style.bottom = (Math.random() * -20) + 'vh';
+    let size = Math.random() * 15 + 5;
+    b.style.width = size + 'px';
+    b.style.height = size + 'px';
+    b.style.animationDuration = (Math.random() * 10 + 5) + 's';
+    b.style.animationDelay = (Math.random() * -20) + 's';
+    ocean.appendChild(b);
+  }
+
+  // Create fishes
+  for(let i=0; i<15; i++) {
+    let el = document.createElement('div');
+    el.className = 'sea-creature';
+    el.innerText = fishes[Math.floor(Math.random() * fishes.length)];
+    el.style.top = Math.random() * 80 + 'vh';
+    el.style.animationDuration = (Math.random() * 20 + 20) + 's';
+    el.style.animationDelay = (Math.random() * -40) + 's';
+    let size = Math.random() * 2 + 1.5;
+    el.style.fontSize = size + 'rem';
+    if(Math.random() > 0.5) {
+      el.style.animationName = 'swim-right';
+    } else {
+      el.style.animationName = 'swim-left';
+    }
+    ocean.appendChild(el);
+  }
+  
+  // Create jellies
+  for(let i=0; i<8; i++) {
+    let el = document.createElement('div');
+    el.className = 'sea-creature jellyfish';
+    el.innerText = jellies[Math.floor(Math.random() * jellies.length)];
+    el.style.left = Math.random() * 100 + 'vw';
+    el.style.animationName = 'float-up';
+    el.style.animationDuration = (Math.random() * 20 + 20) + 's';
+    el.style.animationDelay = (Math.random() * -30) + 's';
+    ocean.appendChild(el);
+  }
+  
+  // Create crabs
+  for(let i=0; i<5; i++) {
+    let el = document.createElement('div');
+    el.className = 'sea-creature crab';
+    el.innerText = crabs[Math.floor(Math.random() * crabs.length)];
+    el.style.bottom = '10px';
+    el.style.animationName = 'scuttle';
+    el.style.animationDuration = (Math.random() * 15 + 25) + 's';
+    el.style.animationDelay = (Math.random() * -30) + 's';
+    ocean.appendChild(el);
+  }
+}
+document.addEventListener('DOMContentLoaded', createOcean);
+
+</script>
+</body>
+</html>
